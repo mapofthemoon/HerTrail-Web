@@ -1,0 +1,136 @@
+{% extends 'trails/base.html' %}
+
+{% block content %}
+
+<section class="safety-page">
+    <div class="container">
+
+        <div class="safety-heading">
+            <p class="eyebrow">HERTRAIL BUDDY WATCH ♡</p>
+
+            <h1>Looking out for {{ plan.nickname }}</h1>
+
+            <p>
+                Follow your hiking buddy's
+                safe return status.
+            </p>
+        </div>
+
+        <div class="safety-card">
+
+            <h2>{{ plan.trail.name }}</h2>
+
+            <p>
+                Expected return:
+                {{ plan.expected_return|date:"d M Y, H:i" }}
+            </p>
+
+            <p>
+                Check-in deadline:
+                {{ plan.check_in_deadline|date:"d M Y, H:i" }}
+            </p>
+
+            <div
+                id="buddy-status"
+                class="safety-status status-{{ plan.status }}"
+            >
+
+                <h3 id="buddy-heading">
+                    {% if plan.status == "completed" %}
+                        Back safe ♡
+                    {% elif plan.status == "overdue" %}
+                        Return check-in overdue
+                    {% else %}
+                        Awaiting check-in
+                    {% endif %}
+                </h3>
+
+                <p id="buddy-description">
+                    {% if plan.status == "completed" %}
+                        Your buddy has confirmed her return.
+                    {% elif plan.status == "overdue" %}
+                        Your buddy has not confirmed
+                        her return by the deadline.
+                    {% else %}
+                        Your buddy's return deadline
+                        has not passed yet.
+                    {% endif %}
+                </p>
+
+            </div>
+
+            <p id="connection-status">
+                Live status checking is starting...
+            </p>
+
+        </div>
+
+
+    </div>
+</section>
+
+<script>
+    const statusBox = document.getElementById("buddy-status");
+    const heading = document.getElementById("buddy-heading");
+    const description = document.getElementById("buddy-description");
+    const connectionStatus = document.getElementById("connection-status");
+
+    function updateStatus(status) {
+
+        if (status === "completed") {
+            statusBox.className = "safety-status status-completed";
+            heading.textContent = "Back safe ♡";
+            description.textContent =
+                "Your buddy has confirmed her return.";
+
+        } else if (status === "overdue") {
+            statusBox.className = "safety-status status-overdue";
+            heading.textContent = "Return check-in overdue";
+            description.textContent =
+                "Your buddy has not confirmed her return by the deadline.";
+
+            document.title = "Overdue Check-in | HerTrail";
+
+        } else {
+            statusBox.className = "safety-status status-active";
+            heading.textContent = "Awaiting check-in";
+            description.textContent =
+                "Your buddy's return deadline has not passed yet.";
+        }
+    }
+
+    async function checkBuddyStatus() {
+
+        try {
+            const response = await fetch(
+                "{% url 'buddy_status' watch_token %}",
+                { cache: "no-store" }
+            );
+
+            if (!response.ok) {
+                throw new Error("Status request failed");
+            }
+
+            const data = await response.json();
+
+            updateStatus(data.status);
+
+            connectionStatus.textContent =
+                "Live status connected ♡";
+
+        } catch (error) {
+            connectionStatus.textContent =
+                "Connection unavailable. Status may be outdated.";
+
+            console.error(error);
+        }
+    }
+
+    // Check immediately when page opens
+    checkBuddyStatus();
+
+    // Check again every 30 seconds
+    setInterval(checkBuddyStatus, 30000);
+</script>
+
+{% endblock %}

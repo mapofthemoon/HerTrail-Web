@@ -1,0 +1,58 @@
+[
+{
+  "model": "trails.trail",
+  "pk": 1,
+  "fields": {
+    "name": "HerTrail Test Route",
+    "location": "Demo location",
+    "difficulty": "easy",
+    "distance_km": 3.5,
+    "duration_minutes": 90,
+    "description": "Temporary trail for testing the database.",
+    "latitude": null,
+    "longitude": null
+  }
+},
+{
+  "model": "trails.trail",
+  "pk": 2,
+  "fields": {
+    "name": "Butakovka - Lower Waterfall",
+    "location": "Butakovka, Almaty",
+    "difficulty": "easy",
+    "distance_km": 2.1,
+    "duration_minutes": 120,
+    "description": "A hike from the Butakovka parking area towards the Lower Butakovsky Waterfall.",
+    "latitude": 43.1829,
+    "longitude": 77.08497
+  }
+},
+{
+  "model": "trails.trail",
+  "pk": 3,
+  "fields": {
+    "name": "Shymbulak - Mynzhylky Dam",
+    "location": "Shymbulak, Almaty",
+    "difficulty": "easy",
+    "distance_km": 11.5,
+    "duration_minutes": 240,
+    "description": "A high-altitude hike from Shymbulak towards the Mynzhylky Dam in the Tuyuk-Su valley.",
+    "latitude": 43.12827,
+    "longitude": 77.08142
+  }
+},
+{
+  "model": "trails.trail",
+  "pk": 4,
+  "fields": {
+    "name": "Medeu - Talgar Pass",
+    "location": "Medeu, Almaty",
+    "difficulty": "moderate",
+    "distance_km": 17.0,
+    "duration_minutes": 480,
+    "description": "A long, high-altitude mountain route from Medeu through Shymbulak towards Talgar Pass.",
+    "latitude": 43.15789,
+    "longitude": 77.05889
+  }
+}
+]

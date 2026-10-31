@@ -1,0 +1,204 @@
+
+{% extends 'trails/base.html' %}
+
+{% block content %}
+
+<section class="community-page">
+    <div class="container">
+
+        <!-- Page heading -->
+        <div class="community-heading">
+            <p class="eyebrow">FIND YOUR HIKING GIRLS ♡</p>
+            <h1>Hike together.</h1>
+            <p>
+                Meet new hiking friends and plan
+                your next mountain adventure.
+            </p>
+        </div>
+
+        <!-- Success and error messages -->
+        {% if messages %}
+        <div id="join-feedback" role="status">
+
+            {% for message in messages %}
+            <div class="community-message {{ message.tags }}">
+
+                {% if message.tags == "success" %}
+                    ♡
+                {% endif %}
+
+                {{ message }}
+
+            </div>
+            {% endfor %}
+
+        </div>
+        {% endif %}
+
+        <div class="community-layout">
+
+            <!-- Upcoming hikes -->
+            <div class="community-hikes">
+
+                <h2>Upcoming group hikes ♡</h2>
+
+                {% for hike in hikes %}
+
+                <article class="community-card">
+
+                    <h3>{{ hike.title }}</h3>
+
+                    <p>
+                        Trail: {{ hike.trail.name }}
+                    </p>
+
+                    <p>
+                        Organizer: {{ hike.organizer_name }}
+                    </p>
+
+                    <p>
+                        Date: {{ hike.date|date:"M d, Y" }}
+                    </p>
+
+                    <p>
+                        Meeting time:
+                        {{ hike.meeting_time|time:"H:i" }}
+                    </p>
+
+                    <p>{{ hike.description }}</p>
+
+                    <p class="spots">
+                        {{ hike.spots_left }} spots left
+                    </p>
+
+                    <!-- Participants list -->
+                    <div class="participant-list">
+
+                        <h4>Who's coming? ♡</h4>
+
+                        {% for participant in hike.visible_participants %}
+
+                        <span class="participant-name">
+                            ♡ {{ participant.nickname }}
+                        </span>
+
+                        {% empty %}
+
+                        <p>No public participants yet.</p>
+
+                        {% endfor %}
+
+                    </div>
+
+                    <!-- Join hike form -->
+                    {% if hike.spots_left > 0 %}
+
+                    <form
+                        method="post"
+                        action="{% url 'join_hike' hike.id %}"
+                        class="join-form"
+                    >
+                        {% csrf_token %}
+
+                        <!-- Nickname -->
+                        <label for="nickname-{{ hike.id }}">
+                            Your nickname
+                        </label>
+
+                        <input
+                            id="nickname-{{ hike.id }}"
+                            type="text"
+                            name="nickname"
+                            maxlength="40"
+                            required
+                            placeholder="Enter nickname"
+                        >
+
+                        <!-- Email -->
+                        <label for="email-{{ hike.id }}">
+                            Your email
+                        </label>
+
+                        <input
+                            id="email-{{ hike.id }}"
+                            type="email"
+                            name="email"
+                            placeholder="you@gmail.com"
+                            required
+                        >
+
+                        <p class="email-info">
+                            We'll use your email to send
+                            your hiking confirmation.
+                        </p>
+
+                        <!-- Participant visibility -->
+                        <label class="participant-consent">
+
+                            <input
+                                type="checkbox"
+                                name="show_in_list"
+                                value="on"
+                            >
+
+                            Show my nickname in the
+                            participants list
+
+                        </label>
+
+                        <!-- Submit -->
+                        <button type="submit">
+                            Join this hike ♡
+                        </button>
+
+                    </form>
+
+                    {% else %}
+
+                    <p class="fully-booked">
+                        This hike is fully booked. ♡
+                    </p>
+
+                    {% endif %}
+
+                </article>
+
+                {% empty %}
+
+                <p>
+                    No upcoming hikes yet.
+                    You can create the first one!
+                </p>
+
+                {% endfor %}
+
+            </div>
+
+            <!-- Create a group hike -->
+            <div class="create-hike">
+
+                <h2>Create a group hike ♡</h2>
+
+                <p>
+                    Planning an adventure?
+                    Invite other girls to join.
+                </p>
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    {{ form.as_p }}
+
+                    <button type="submit">
+                        Create hike ♡
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+    </div>
+</section>
+
+{% endblock %}

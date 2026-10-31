@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HerTrail | Explore Map</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        body {
+            margin: 0;
+            background: #F4DCE5;
+            font-family: Arial, sans-serif;
+            color: #4D6556;
+        }
+
+        header {
+            padding: 24px;
+            text-align: center;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        #map {
+            height: 65vh;
+            margin: 20px;
+            border-radius: 18px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>hertrail. ♡</h1>
+        <p>Explore your next adventure</p>
+        <a href="{% url 'home' %}">
+           ← Back to Home
+        </a>
+    </header>
+
+    <div id="map"></div>
+    <p id="map-status" style="text-align: center;">
+        Loading hiking trails...
+    </p>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // Create the map
+    const map = L.map('map').setView([43.16, 77.06], 11);
+
+    // Add OpenStreetMap
+    L.tileLayer(
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }
+    ).addTo(map);
+
+    // Get trails from our Django API
+    fetch('/api/trails/')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Could not load trails');
+            }
+            return response.json();
+        })
+        .then(data => {
+            const points = [];
+
+            data.trails.forEach(trail => {
+
+                // Skip trails without coordinates
+                if (trail.latitude == null ||
+                    trail.longitude == null) {
+                    return;
+                }
+
+                // Create a blush-pink marker
+                const marker = L.circleMarker(
+                    [trail.latitude, trail.longitude],
+                    {
+                        radius: 9,
+                        color: '#FFFFFF',
+                        weight: 2,
+                        fillColor: '#B75C7C',
+                        fillOpacity: 1
+                    }
+                ).addTo(map);
+
+                // Create safe popup text
+                const popup = document.createElement('div');
+                popup.style.whiteSpace = 'pre-line';
+
+                popup.textContent =
+                    `${trail.name}
+Difficulty: ${trail.difficulty}
+Distance: ${trail.distance_km} km
+Duration: ${trail.duration_minutes} minutes
+${trail.description}`;
+
+                marker.bindPopup(popup);
+
+                points.push([
+                    trail.latitude,
+                    trail.longitude
+                ]);
+            });
+
+            // Adjust the map to show all markers
+            if (points.length > 0) {
+                map.fitBounds(points, {
+                    padding: [30, 30],
+                    maxZoom: 13
+                });
+            }
+
+            document.getElementById('map-status')
+                .textContent =
+                `${points.length} hiking trails shown`;
+        })
+        .catch(error => {
+            console.error(error);
+
+            document.getElementById('map-status')
+                .textContent =
+                'Could not load hiking trails.';
+        });
+</script>
+
+</body>
+</html>

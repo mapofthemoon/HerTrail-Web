@@ -1,0 +1,45 @@
+
+{% extends 'trails/base.html' %}
+
+{% block content %}
+
+<section class="safety-page">
+    <div class="container">
+
+        <div class="safety-heading">
+            <p class="eyebrow">HERTRAIL SAFETY ♡</p>
+
+            <h1>Make it home safe.</h1>
+
+            <p>
+                Before heading into the mountains,
+                create a plan for your safe return.
+            </p>
+        </div>
+
+        <div class="safety-card">
+
+            <h2>Create your safety plan ♡</h2>
+
+            <p>
+                Choose your trail and tell us when
+                you expect to be safely back in the city.
+            </p>
+
+            <form method="post">
+                {% csrf_token %}
+
+                {{ form.as_p }}
+
+                <button type="submit">
+                    Create safety plan ♡
+                </button>
+            </form>
+
+        </div>
+
+
+    </div>
+</section>
+
+{% endblock %}

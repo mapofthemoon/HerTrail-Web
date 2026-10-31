@@ -1,0 +1,115 @@
+
+{% extends 'trails/base.html' %}
+
+{% block content %}
+
+<section class="safety-page">
+    <div class="container">
+
+        <div class="safety-heading">
+            <p class="eyebrow">YOUR HIKING SAFETY PLAN ♡</p>
+            <h1>Safe Return</h1>
+        </div>
+
+        <div class="safety-card">
+
+            <h2>{{ plan.trail.name }}</h2>
+
+            <p>Hiker: {{ plan.nickname }}</p>
+
+            <p>
+                Expected return:
+                {{ plan.expected_return|date:"d M Y, H:i" }}
+            </p>
+
+            <p>
+                Check-in deadline:
+                {{ plan.check_in_deadline|date:"d M Y, H:i" }}
+            </p>
+
+            {% if plan.status == "completed" %}
+
+                <div class="safety-status status-completed">
+                    <h3>You're back safe! ♡</h3>
+                    <p>
+                        Check-in completed at
+                        {{ plan.completed_at|date:"d M Y, H:i" }}
+                    </p>
+                </div>
+
+            {% elif plan.status == "overdue" %}
+
+                <div class="safety-status status-overdue">
+                    <h3>Return check-in overdue</h3>
+                    <p>
+                        Your expected return deadline
+                        has passed without confirmation.
+                    </p>
+                </div>
+
+            {% else %}
+
+                <div class="safety-status status-active">
+                    <h3>Awaiting safe return ♡</h3>
+                    <p>
+                        Remember to check in when
+                        you're safely back.
+                    </p>
+                </div>
+
+            {% endif %}
+
+            {% if plan.status != "completed" %}
+
+                <form
+                    method="post"
+                    action="{% url 'safety_complete' plan.token %}"
+                >
+                    {% csrf_token %}
+
+                    <button type="submit">
+                        I'm back safe ♡
+                    </button>
+                </form>
+
+            {% endif %}
+            
+            <div class="buddy-share">
+                <h3>Share with your hiking buddy ♡</h3>
+                <p>
+                    Send this read-only link to someone
+                    you trust so they can watch your
+                    safe return status.
+                </p>
+                <label for="buddy-link">
+                    Buddy viewing link:
+                </label>
+                <input
+                id="buddy-link"
+                type="text"
+                value="{{ buddy_link }}"
+                readonly
+                onclick="this.select()"
+                >
+                <p class="buddy-help">
+                    Click the link field to select it,
+                    then copy and share it privately.
+                </p>
+            </div>
+            <a href="{% url 'safety' %}" class="safety-link">
+                Create another safety plan
+            </a>
+
+        </div>
+
+        <p class="safety-warning">
+            Save this page's private link to return later.
+            Anyone with the link can confirm the check-in.
+            This is a student prototype and sends no
+            automatic notifications or emergency reports.
+        </p>
+
+    </div>
+</section>
+
+{% endblock %}

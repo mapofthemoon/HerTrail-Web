@@ -1,0 +1,599 @@
+
+:root {
+    --blush: #E8C7D3;
+    --soft-pink: #F4DCE5;
+    --cream: #F7F2EC;
+    --forest: #4D6556;
+    --sage: #A9BDA1;
+    --muted: #805C6D;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: var(--soft-pink);
+    color: var(--forest);
+}
+
+.container {
+    width: 90%;
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+/* Navigation */
+
+.site-header {
+    background: var(--blush);
+    padding: 22px 0;
+}
+
+.navigation {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.logo {
+    font-size: 30px;
+    font-weight: bold;
+    text-decoration: none;
+    color: var(--forest);
+}
+
+.logo span {
+    color: #B75C7C;
+}
+
+nav {
+    display: flex;
+    gap: 25px;
+}
+
+nav a {
+    text-decoration: none;
+    color: var(--forest);
+    font-weight: bold;
+    font-size: 14px;
+}
+
+nav a:hover {
+    text-decoration: underline;
+}
+
+/* Hero section */
+
+.hero {
+    background: var(--blush);
+    padding: 75px 0 95px;
+}
+
+.hero-layout {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 50px;
+    align-items: center;
+}
+
+.eyebrow {
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: var(--muted);
+}
+
+h1 {
+    font-size: clamp(40px, 6vw, 68px);
+    line-height: 1.1;
+    margin: 20px 0;
+}
+
+h1 em {
+    display: block;
+    font-style: italic;
+    font-weight: normal;
+}
+
+.hero-description {
+    max-width: 440px;
+    line-height: 1.8;
+    font-size: 16px;
+    margin-bottom: 30px;
+}
+
+.main-button,
+.secondary-button {
+    display: inline-block;
+    text-decoration: none;
+    padding: 15px 25px;
+    border-radius: 12px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.main-button {
+    background: var(--forest);
+    color: white;
+}
+
+.secondary-button {
+    background: var(--cream);
+    color: var(--forest);
+}
+
+.main-button:hover {
+    background: #35493D;
+}
+
+.secondary-button:hover {
+    background: white;
+}
+
+/* Decorative mountain artwork */
+
+.hero-art {
+    height: 350px;
+    position: relative;
+    overflow: hidden;
+    background: #EFCFD9;
+    border-radius: 28px;
+}
+
+.art-sun {
+    position: absolute;
+    width: 145px;
+    height: 145px;
+    border-radius: 50%;
+    background: #FFF0D8;
+    top: 35px;
+    right: 70px;
+}
+
+.art-mountain-back {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 75%;
+    background: #B7C9B2;
+    clip-path: polygon(
+        0 80%, 37% 10%, 67% 65%,
+        83% 35%, 100% 80%, 100% 100%, 0 100%
+    );
+}
+
+.art-mountain-front {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 55%;
+    background: #799784;
+    clip-path: polygon(
+        0 55%, 25% 15%, 48% 60%,
+        70% 20%, 100% 75%, 100% 100%, 0 100%
+    );
+}
+
+/* Trail cards */
+
+.trails-section {
+    padding: 75px 0;
+}
+
+.section-heading {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.section-heading h2 {
+    font-size: 38px;
+    margin: 12px 0;
+}
+
+.section-heading > p:last-child {
+    color: var(--muted);
+}
+
+.trail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.trail-card {
+    background: var(--cream);
+    padding: 25px;
+    border-radius: 20px;
+}
+
+.trail-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    font-weight: bold;
+}
+
+.trail-card h3 {
+    font-size: 22px;
+    margin-bottom: 8px;
+}
+
+.trail-location {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.trail-description {
+    line-height: 1.6;
+    font-size: 14px;
+    min-height: 65px;
+}
+
+.trail-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.trail-info span {
+    background: var(--blush);
+    border-radius: 20px;
+    padding: 7px 10px;
+    font-size: 12px;
+}
+
+.section-action {
+    text-align: center;
+    margin-top: 30px;
+}
+
+/* Footer */
+
+.site-footer {
+    background: var(--blush);
+    text-align: center;
+    padding: 25px;
+    font-size: 13px;
+}
+
+/* Mobile layout */
+
+@media (max-width: 768px) {
+    .navigation {
+        flex-direction: column;
+    }
+
+    .hero-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .hero {
+        padding: 45px 0;
+    }
+
+    .hero-art {
+        height: 260px;
+    }
+
+    .trail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .section-heading h2 {
+        font-size: 30px;
+    }
+}
+
+
+/* Community page */
+
+.community-page {
+    padding: 60px 0;
+    background: var(--soft-pink);
+}
+
+.community-heading {
+    text-align: center;
+    margin-bottom: 45px;
+}
+
+.community-heading h1 {
+    margin: 12px 0;
+}
+
+.community-layout {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 30px;
+    align-items: start;
+}
+
+.community-hikes h2,
+.create-hike h2 {
+    font-size: 26px;
+}
+
+.community-card,
+.create-hike {
+    background: var(--cream);
+    padding: 28px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+}
+
+.community-card h3 {
+    margin-top: 0;
+    font-size: 22px;
+}
+
+.community-card p {
+    line-height: 1.6;
+}
+
+.spots {
+    color: var(--forest);
+    font-weight: bold;
+}
+
+.join-form {
+    margin-top: 20px;
+}
+
+.community-page form label {
+    display: block;
+    margin-bottom: 7px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.community-page input,
+.community-page select,
+.community-page textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #DDBBC8;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    background: white;
+    margin-bottom: 12px;
+}
+
+.community-page textarea {
+    min-height: 85px;
+}
+
+.community-page button {
+    background: var(--forest);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 20px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.community-page button:hover {
+    background: #35493D;
+}
+
+.community-message {
+    background: #FFFFFF;
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+
+.fully-booked {
+    font-weight: bold;
+    color: #B75C7C;
+}
+
+.community-disclaimer {
+    margin-top: 25px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+    .community-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Safety Center */
+
+.safety-page {
+    background: var(--soft-pink);
+    min-height: 80vh;
+    padding: 60px 0;
+}
+
+.safety-heading {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.safety-heading h1 {
+    font-size: 48px;
+    margin: 12px 0;
+}
+
+.safety-heading p {
+    color: var(--muted);
+}
+
+.safety-card {
+    background: var(--cream);
+    padding: 35px;
+    border-radius: 22px;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.safety-card h2 {
+    font-size: 26px;
+    margin-top: 0;
+}
+
+.safety-card p {
+    line-height: 1.7;
+}
+
+.safety-card label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 7px;
+}
+
+.safety-card input,
+.safety-card select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #DDBBC8;
+    border-radius: 10px;
+    background: white;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.safety-card button {
+    background: var(--forest);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 15px 22px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 15px;
+}
+
+.safety-card button:hover {
+    background: #35493D;
+}
+
+.safety-status {
+    padding: 20px;
+    border-radius: 15px;
+    margin: 25px 0;
+}
+
+.safety-status h3 {
+    margin-top: 0;
+}
+
+.status-active {
+    background: var(--blush);
+}
+
+.status-overdue {
+    background: #F8DEDC;
+    color: #913F4C;
+}
+
+.status-completed {
+    background: #DAEBDD;
+    color: var(--forest);
+}
+
+.safety-link {
+    display: block;
+    margin-top: 20px;
+    text-align: center;
+    color: var(--forest);
+    font-weight: bold;
+}
+
+.safety-warning {
+    max-width: 600px;
+    margin: 25px auto;
+    font-size: 13px;
+    line-height: 1.7;
+    text-align: center;
+    color: var(--muted);
+}
+
+@media (max-width: 768px) {
+    .safety-heading h1 {
+        font-size: 36px;
+    }
+
+    .safety-card {
+        padding: 22px;
+    }
+}
+
+
+/* Buddy Watch */
+
+.buddy-share {
+    background: var(--soft-pink);
+    padding: 22px;
+    border-radius: 15px;
+    margin-top: 30px;
+}
+
+.buddy-share h3 {
+    margin-top: 0;
+}
+
+.buddy-share input {
+    width: 100%;
+    font-size: 13px;
+}
+
+.buddy-help {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+#connection-status {
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+
+/* Community participants */
+
+.participant-list {
+    background: #F4DCE5;
+    padding: 18px;
+    border-radius: 14px;
+    margin: 20px 0;
+}
+
+.participant-list h4 {
+    margin-top: 0;
+}
+
+.participant-name {
+    display: inline-block;
+    background: #F7F2EC;
+    padding: 8px 12px;
+    border-radius: 20px;
+    margin: 4px;
+    font-size: 13px;
+}
+
+.community-page .participant-consent {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+    font-weight: normal;
+}
+
+.community-page .participant-consent input {
+    width: auto;
+    margin: 0;
+}

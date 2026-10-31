@@ -1,0 +1,45 @@
+
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>HerTrail ♡  exclude men where you can </title>
+
+    <link rel="stylesheet" href="{% static 'trails/styles.css' %}">
+</head>
+
+<body>
+
+    <header class="site-header">
+        <div class="container navigation">
+
+            <a href="{% url 'home' %}" class="logo">
+                hertrail<span>exclude men where you can</span>
+            </a>
+
+            <nav>
+               <a href="{% url 'home' %}">Home</a>
+               <a href="{% url 'map_page' %}">Explore Map</a>
+               <a href="{% url 'community' %}">Community ♡</a>
+               <a href="{% url 'safety' %}">Safety ♡</a>
+            </nav>
+
+        </div>
+    </header>
+
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <p>hertrail. ♡ for girls who love the mountains</p>
+    </footer>
+
+</body>
+</html>

@@ -1,0 +1,104 @@
+
+{% extends 'trails/base.html' %}
+
+{% block content %}
+
+<section class="hero">
+
+    <div class="container hero-layout">
+
+        <div class="hero-text">
+
+            <p class="eyebrow">
+                FOR GIRLS WHO LOVE THE OUTDOORS ♡
+            </p>
+
+            <h1>
+                Take the scenic route.
+                <em>Bring your girls.</em>
+            </h1>
+
+            <p class="hero-description">
+                Discover beautiful hiking trails around Almaty,
+                explore the mountains, and make your next
+                adventure unforgettable.
+            </p>
+
+            <a href="{% url 'map_page' %}" class="main-button">
+                Explore the map →
+            </a>
+
+        </div>
+
+        <div class="hero-art">
+            <div class="art-sun"></div>
+            <div class="art-mountain-back"></div>
+            <div class="art-mountain-front"></div>
+        </div>
+
+    </div>
+
+</section>
+
+
+<section class="trails-section">
+
+    <div class="container">
+
+        <div class="section-heading">
+            <p class="eyebrow">YOUR NEXT ADVENTURE</p>
+            <h2>Discover trails ♡</h2>
+            <p>
+                Explore hiking spots around Almaty.
+            </p>
+        </div>
+
+        <div class="trail-grid">
+
+            {% for trail in trails %}
+
+            <article class="trail-card">
+
+                <div class="trail-label">
+                    TRAIL 0{{ forloop.counter }}
+                </div>
+
+                <h3>{{ trail.name }}</h3>
+
+                <p class="trail-location">
+                    {{ trail.location }}
+                </p>
+
+                <p class="trail-description">
+                    {{ trail.description|truncatewords:20 }}
+                </p>
+
+                <div class="trail-info">
+                    <span>{{ trail.distance_km }} km</span>
+                    <span>{{ trail.duration_minutes }} min</span>
+                    <span>{{ trail.difficulty|title }}</span>
+                </div>
+
+            </article>
+
+            {% empty %}
+
+            <p>
+                No hiking trails available yet.
+            </p>
+
+            {% endfor %}
+
+        </div>
+
+        <div class="section-action">
+            <a href="{% url 'map_page' %}" class="secondary-button">
+                See trails on the map →
+            </a>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}
