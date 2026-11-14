@@ -18,6 +18,11 @@ from django.contrib import admin
 from django.urls import path, include
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('', include('trails.urls')),
+    path("admin/", admin.site.urls),
+
+    # New Django REST Framework API
+    path("api/v2/", include("trails.drf_urls")),
+
+    # Existing HerTrail website and old API
+    path("", include("trails.urls")),
 ]
