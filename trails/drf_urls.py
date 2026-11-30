@@ -1,19 +1,31 @@
 from rest_framework.routers import DefaultRouter
 
-from .drf_views import TrailViewSet, GroupHikeViewSet
+from .drf_views import (
+    TrailViewSet,
+    GroupHikeViewSet,
+    HikeParticipantViewSet,
+    SafetyPlanViewSet,
+    BuddyWatchViewSet,
+)
 
 router = DefaultRouter()
 
+router.register("trails", TrailViewSet, basename="trail")
+router.register("hikes", GroupHikeViewSet, basename="hike")
 router.register(
-    "trails",
-    TrailViewSet,
-    basename="api-trail"
+    "registrations",
+    HikeParticipantViewSet,
+    basename="registration"
 )
-
 router.register(
-    "hikes",
-    GroupHikeViewSet,
-    basename="api-hike"
+    "safety-plans",
+    SafetyPlanViewSet,
+    basename="safety-plan"
+)
+router.register(
+    "buddy-watches",
+    BuddyWatchViewSet,
+    basename="buddy-watch"
 )
 
 urlpatterns = router.urls

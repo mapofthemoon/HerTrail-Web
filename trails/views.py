@@ -7,8 +7,15 @@ from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models.deletion import ProtectedError
-from django.http import HttpResponse, JsonResponse
-from django.shortcuts import render, redirect, get_object_or_404
+from django.http import (
+    HttpResponseForbidden,
+    JsonResponse,
+)
+from django.shortcuts import (
+    render,
+    redirect,
+    get_object_or_404,
+)
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -28,7 +35,9 @@ from .forms import (
     SafetyPlanForm,
 )
 
+
 logger = logging.getLogger(__name__)
+
 
 TRAIL_FIELDS = [
     "name",
@@ -44,6 +53,10 @@ TRAIL_FIELDS = [
 REQUIRED_FIELDS = TRAIL_FIELDS[:6]
 
 
+# =========================================================
+# HOME
+# =========================================================
+
 def home(request):
     trails = Trail.objects.filter(
         latitude__isnull=False,
@@ -55,9 +68,17 @@ def home(request):
     })
 
 
+# =========================================================
+# MAP
+# =========================================================
+
 def map_page(request):
     return render(request, "trails/map.html")
 
+
+# =========================================================
+# ORIGINAL TRAIL API HELPERS
+# =========================================================
 
 def trail_to_dict(trail):
     return {
@@ -101,6 +122,12 @@ def save_trail(trail, data):
     trail.save()
     return None
 
+
+# =========================================================
+# ORIGINAL TRAIL CRUD API
+# Legacy views: keep their URL routes disabled.
+# Use the protected /api/v2/trails/ API instead.
+# =========================================================
 
 @csrf_exempt
 def trail_list(request):
@@ -201,13 +228,25 @@ def trail_detail(request, trail_id):
     )
 
 
+# =========================================================
+# COMMUNITY
+# =========================================================
+
 def community(request):
+
+    # Only authenticated users can create group hikes.
+    if request.method == "POST" and not request.user.is_authenticated:
+        return HttpResponseForbidden(
+            "Please use the authenticated HerTrail portal."
+        )
 
     if request.method == "POST":
         form = GroupHikeForm(request.POST)
 
         if form.is_valid():
-            form.save()
+            hike = form.save(commit=False)
+            hike.created_by = request.user
+            hike.save()
 
             messages.success(
                 request,
@@ -231,8 +270,18 @@ def community(request):
     })
 
 
+# =========================================================
+# JOIN A GROUP HIKE
+# =========================================================
+
 @require_POST
 def join_hike(request, hike_id):
+
+    # Authentication is required to join.
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden(
+            "Please use the authenticated HerTrail portal."
+        )
 
     form = JoinHikeForm(request.POST)
 
@@ -249,6 +298,7 @@ def join_hike(request, hike_id):
     email = form.cleaned_data["email"]
     show_in_list = form.cleaned_data["show_in_list"]
 
+    # Prevent concurrent registrations from overfilling the hike.
     with transaction.atomic():
 
         hike = get_object_or_404(
@@ -260,6 +310,15 @@ def join_hike(request, hike_id):
             messages.error(
                 request,
                 "This hike has passed."
+            )
+            return redirect(feedback_url)
+
+        if hike.participants.filter(
+            user=request.user
+        ).exists():
+            messages.error(
+                request,
+                "You have already joined this hike."
             )
             return redirect(feedback_url)
 
@@ -281,11 +340,13 @@ def join_hike(request, hike_id):
 
         HikeParticipant.objects.create(
             hike=hike,
+            user=request.user,
             nickname=nickname,
             email=email,
             show_in_list=show_in_list
         )
 
+    # Send confirmation email after registration.
     email_message = (
         f"Hi {nickname}!\n\n"
         f"You're registered for {hike.title}!\n\n"
@@ -332,13 +393,27 @@ def join_hike(request, hike_id):
     return redirect(feedback_url)
 
 
+# =========================================================
+# SAFETY PLAN
+# =========================================================
+
 def safety(request):
+
+    # Only authenticated users can create safety plans.
+    if request.method == "POST" and not request.user.is_authenticated:
+        return HttpResponseForbidden(
+            "Please use the authenticated HerTrail portal."
+        )
 
     if request.method == "POST":
         form = SafetyPlanForm(request.POST)
 
         if form.is_valid():
-            plan = form.save()
+            plan = form.save(commit=False)
+
+            # Assign ownership to the logged-in user.
+            plan.owner = request.user
+            plan.save()
 
             return redirect(
                 "safety_detail",
@@ -353,12 +428,30 @@ def safety(request):
     })
 
 
+# =========================================================
+# SAFETY PLAN DETAILS
+# =========================================================
+
 def safety_detail(request, token):
+
+    # A private owner view must require authentication.
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden(
+            "Please log in to view this safety plan."
+        )
 
     plan = get_object_or_404(
         SafetyPlan,
         token=token
     )
+
+    if (
+        plan.owner_id != request.user.id
+        and not request.user.is_staff
+    ):
+        return HttpResponseForbidden(
+            "You cannot view another user's safety plan."
+        )
 
     watch, created = BuddyWatch.objects.get_or_create(
         plan=plan
@@ -374,13 +467,31 @@ def safety_detail(request, token):
     })
 
 
+# =========================================================
+# COMPLETE SAFETY PLAN
+# =========================================================
+
 @require_POST
 def safety_complete(request, token):
+
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden(
+            "Please use the authenticated HerTrail portal."
+        )
 
     plan = get_object_or_404(
         SafetyPlan,
         token=token
     )
+
+    # Prevent users from modifying other users' plans.
+    if (
+        plan.owner_id != request.user.id
+        and not request.user.is_staff
+    ):
+        return HttpResponseForbidden(
+            "You cannot complete another user's plan."
+        )
 
     if plan.completed_at is None:
         plan.completed_at = timezone.now()
@@ -392,6 +503,9 @@ def safety_complete(request, token):
     )
 
 
+# =========================================================
+# BUDDY WATCH
+# =========================================================
 
 def buddy_watch(request, token):
 
@@ -407,6 +521,10 @@ def buddy_watch(request, token):
         "watch_token": watch.token
     })
 
+
+# =========================================================
+# BUDDY WATCH STATUS
+# =========================================================
 
 def buddy_status(request, token):
 

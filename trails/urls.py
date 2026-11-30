@@ -6,10 +6,6 @@ urlpatterns = [
 
     path('map/', views.map_page, name='map_page'),
 
-    path('api/trails/', views.trail_list, name='trail_list'),
-
-    path('api/trails/<int:trail_id>/', views.trail_detail, name='trail_detail'),
-
     path('community/', views.community, name='community'),
 
     path('community/join/<int:hike_id>/', views.join_hike, name='join_hike'),

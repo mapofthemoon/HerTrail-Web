@@ -6,25 +6,49 @@ from django.utils import timezone
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import (
+    BasePermission,
+    SAFE_METHODS,
+    IsAuthenticated,
+    IsAuthenticatedOrReadOnly,
+)
 from rest_framework.response import Response
 
-from .models import Trail, GroupHike, HikeParticipant
+from .models import (
+    Trail, GroupHike, HikeParticipant,
+    SafetyPlan, BuddyWatch,
+)
+
 from .serializers import (
     TrailSerializer,
     GroupHikeSerializer,
     ParticipantPublicSerializer,
     ParticipantRegistrationSerializer,
+    HikeParticipantSerializer,
+    SafetyPlanSerializer,
+    BuddyWatchSerializer,
 )
 
 
-# API for hiking trails
+class HikeOwnerOrReadOnly(BasePermission):
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+
+        return (
+            request.user.is_authenticated
+            and (
+                obj.created_by_id == request.user.id
+                or request.user.is_staff
+            )
+        )
+
+
 class TrailViewSet(viewsets.ModelViewSet):
     queryset = Trail.objects.all().order_by("id")
     serializer_class = TrailSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticatedOrReadOnly]
 
-    # Protect trails that are used by hikes or safety plans
     def destroy(self, request, *args, **kwargs):
         trail = self.get_object()
 
@@ -38,7 +62,6 @@ class TrailViewSet(viewsets.ModelViewSet):
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    # GET /api/v2/trails/1/hikes/
     @action(detail=True, methods=["get"])
     def hikes(self, request, pk=None):
         trail = self.get_object()
@@ -47,83 +70,77 @@ class TrailViewSet(viewsets.ModelViewSet):
             trail=trail
         ).order_by("date", "meeting_time")
 
-        serializer = GroupHikeSerializer(hikes, many=True)
-        return Response(serializer.data)
+        return Response(
+            GroupHikeSerializer(hikes, many=True).data
+        )
 
-    # GET /api/v2/trails/1/stats/
     @action(detail=True, methods=["get"])
     def stats(self, request, pk=None):
         trail = self.get_object()
 
-        hikes_count = GroupHike.objects.filter(
-            trail=trail
-        ).count()
-
-        participants_count = HikeParticipant.objects.filter(
-            hike__trail=trail
-        ).count()
-
         return Response({
             "trail_id": trail.id,
             "trail_name": trail.name,
-            "total_hikes": hikes_count,
-            "total_registrations": participants_count
+            "total_hikes": GroupHike.objects.filter(
+                trail=trail
+            ).count(),
+            "total_registrations": HikeParticipant.objects.filter(
+                hike__trail=trail
+            ).count(),
         })
 
-    # GET /api/v2/trails/difficulties/
     @action(detail=False, methods=["get"])
     def difficulties(self, request):
-        results = (
-            Trail.objects
-            .values("difficulty")
+        data = (
+            Trail.objects.values("difficulty")
             .annotate(count=Count("id"))
             .order_by("difficulty")
         )
+        return Response({"difficulties": list(data)})
 
-        return Response({"difficulties": list(results)})
 
-
-# API for group hikes
 class GroupHikeViewSet(viewsets.ModelViewSet):
     queryset = GroupHike.objects.select_related(
-        "trail"
+        "trail", "created_by"
     ).all().order_by("id")
 
     serializer_class = GroupHikeSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [
+        IsAuthenticatedOrReadOnly,
+        HikeOwnerOrReadOnly,
+    ]
 
-    # GET /api/v2/hikes/upcoming/
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
     @action(detail=False, methods=["get"])
     def upcoming(self, request):
         hikes = self.get_queryset().filter(
             date__gte=timezone.localdate()
         ).order_by("date", "meeting_time")
 
-        serializer = self.get_serializer(hikes, many=True)
-        return Response(serializer.data)
+        return Response(
+            GroupHikeSerializer(hikes, many=True).data
+        )
 
-    # GET and POST /api/v2/hikes/1/participants/
     @action(detail=True, methods=["get", "post"])
     def participants(self, request, pk=None):
-
         if request.method == "GET":
             hike = self.get_object()
-
             people = hike.participants.filter(
                 show_in_list=True
             ).order_by("id")
 
-            serializer = ParticipantPublicSerializer(
-                people, many=True
+            return Response(
+                ParticipantPublicSerializer(
+                    people, many=True
+                ).data
             )
-            return Response(serializer.data)
 
         serializer = ParticipantRegistrationSerializer(
             data=request.data
         )
         serializer.is_valid(raise_exception=True)
-
-        nickname = serializer.validated_data["nickname"]
 
         with transaction.atomic():
             hike = get_object_or_404(
@@ -133,25 +150,38 @@ class GroupHikeViewSet(viewsets.ModelViewSet):
 
             if hike.date < timezone.localdate():
                 return Response(
-                    {"error": "This hike has already passed."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    {"error": "This hike has passed."},
+                    status=400
                 )
+
+            if hike.participants.filter(
+                user=request.user
+            ).exists():
+                return Response(
+                    {"error": "You already joined this hike."},
+                    status=400
+                )
+
+            nickname = serializer.validated_data["nickname"]
 
             if hike.participants.filter(
                 nickname__iexact=nickname
             ).exists():
                 return Response(
                     {"error": "Nickname already registered."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=400
                 )
 
             if hike.spots_left <= 0:
                 return Response(
                     {"error": "This hike is full."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=400
                 )
 
-            participant = serializer.save(hike=hike)
+            participant = serializer.save(
+                hike=hike,
+                user=request.user
+            )
 
         return Response(
             ParticipantRegistrationSerializer(
@@ -160,7 +190,6 @@ class GroupHikeViewSet(viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED
         )
 
-    # GET /api/v2/hikes/1/availability/
     @action(detail=True, methods=["get"])
     def availability(self, request, pk=None):
         hike = self.get_object()
@@ -170,5 +199,91 @@ class GroupHikeViewSet(viewsets.ModelViewSet):
             "title": hike.title,
             "max_spots": hike.max_spots,
             "registered": hike.participants.count(),
-            "spots_left": hike.spots_left
+            "spots_left": hike.spots_left,
         })
+
+
+class HikeParticipantViewSet(viewsets.ModelViewSet):
+    serializer_class = HikeParticipantSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = HikeParticipant.objects.select_related(
+            "hike", "user"
+        ).all()
+
+        if self.request.user.is_staff:
+            return queryset.order_by("id")
+
+        return queryset.filter(
+            user=self.request.user
+        ).order_by("id")
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            hike = get_object_or_404(
+                GroupHike.objects.select_for_update(),
+                pk=serializer.validated_data["hike"].pk
+            )
+
+            if hike.participants.filter(
+                user=request.user
+            ).exists():
+                return Response(
+                    {"error": "Already registered."},
+                    status=400
+                )
+
+            nickname = serializer.validated_data["nickname"]
+
+            if hike.participants.filter(
+                nickname__iexact=nickname
+            ).exists():
+                return Response(
+                    {"error": "Nickname already registered."},
+                    status=400
+                )
+
+            if hike.spots_left <= 0:
+                return Response(
+                    {"error": "Hike is full."},
+                    status=400
+                )
+
+            participant = serializer.save(
+                hike=hike,
+                user=request.user
+            )
+
+        return Response(
+            self.get_serializer(participant).data,
+            status=status.HTTP_201_CREATED
+        )
+
+
+class SafetyPlanViewSet(viewsets.ModelViewSet):
+    serializer_class = SafetyPlanSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return SafetyPlan.objects.filter(
+            owner=self.request.user
+        ).order_by("id")
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+
+class BuddyWatchViewSet(viewsets.ModelViewSet):
+    serializer_class = BuddyWatchSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return BuddyWatch.objects.select_related(
+            "plan"
+        ).filter(
+            plan__owner=self.request.user
+        ).order_by("id")

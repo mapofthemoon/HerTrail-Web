@@ -3,6 +3,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 import uuid
 from datetime import timedelta
 from django.utils import timezone
+from django.conf import settings
 
 class Trail(models.Model):
     name = models.CharField(max_length=100)
@@ -40,6 +41,14 @@ class GroupHike(models.Model):
         ]
     )
 
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_group_hikes"
+    )
+
 
     @property
     def spots_left(self):
@@ -65,6 +74,13 @@ class HikeParticipant(models.Model):
     nickname = models.CharField(max_length=40)
     email = models.EmailField(blank=True)
     show_in_list = models.BooleanField(default=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="hike_registrations"
+    )
 
     class Meta:
         constraints = [
@@ -100,6 +116,14 @@ class SafetyPlan(models.Model):
         editable=False
     )
 
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="safety_plans"
+    )
+
     @property
     def check_in_deadline(self):
         return self.expected_return + timedelta(minutes=15)
@@ -132,3 +156,19 @@ class BuddyWatch(models.Model):
 
     def __str__(self):
         return f"Buddy watch for {self.plan.nickname}"
+    
+class UserProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="hertrail_profile"
+    )
+
+    favorite_trails = models.ManyToManyField(
+        Trail,
+        blank=True,
+        related_name="favorited_by_profiles"
+    )
+
+    def __str__(self):
+        return f"Profile of {self.user.username}"

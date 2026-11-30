@@ -64,7 +64,7 @@
     ).addTo(map);
 
     // Get trails from our Django API
-    fetch('/api/trails/')
+    fetch('/api/v2/trails/')
         .then(response => {
             if (!response.ok) {
                 throw new Error('Could not load trails');
@@ -74,7 +74,7 @@
         .then(data => {
             const points = [];
 
-            data.trails.forEach(trail => {
+            data.forEach(trail => {
 
                 // Skip trails without coordinates
                 if (trail.latitude == null ||
