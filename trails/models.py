@@ -124,6 +124,16 @@ class SafetyPlan(models.Model):
         related_name="safety_plans"
     )
 
+    trusted_contact_email = models.EmailField(blank=True)
+    location_sharing = models.BooleanField(default=False)
+    last_latitude = models.FloatField(null=True, blank=True)
+    last_longitude = models.FloatField(null=True, blank=True)
+    last_accuracy_m = models.FloatField(null=True, blank=True)
+    last_location_at = models.DateTimeField(null=True, blank=True)
+    confirmation_sent_at = models.DateTimeField(null=True, blank=True)
+    return_reminder_at = models.DateTimeField(null=True, blank=True)
+    overdue_notification_at = models.DateTimeField(null=True, blank=True)
+
     @property
     def check_in_deadline(self):
         return self.expected_return + timedelta(minutes=15)

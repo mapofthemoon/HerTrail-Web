@@ -19,8 +19,12 @@ import {
   clearTokens,
   hasToken,
   saveTokens,
+  listAll,
 } from "./api";
 
+
+import { TrailsPage, MapPage, CommunityPage } from "./Explore";
+import { SafetyPage, BuddyPage } from "./Safety";
 
 const AuthContext = createContext(null);
 
@@ -140,11 +144,15 @@ function Navigation() {
 
       <nav>
         <Link to="/">Home</Link>
+        <Link to="/trails">Trails</Link>
+        <Link to="/map">Map</Link>
+        <Link to="/community">Community</Link>
 
         {user ? (
           <>
             <Link to="/profile">Profile</Link>
             <Link to="/my-hikes">My Hikes</Link>
+            <Link to="/safety">Safety</Link>
             <button onClick={signOut}>Logout</button>
           </>
         ) : (
@@ -178,6 +186,7 @@ function HomePage() {
       >
         {user ? "Go to My Hikes" : "Join HerTrail"}
       </Link>
+      <Link className="button-link secondary-link" to="/map">Explore trails</Link>
     </section>
   );
 }
@@ -350,7 +359,7 @@ function ProfilePage() {
 
   async function loadFavorites() {
     const [allTrails, saved] = await Promise.all([
-      api("/api/v2/trails/"),
+      listAll("trails"),
       api("/api/auth/favorites/"),
     ]);
 
@@ -362,7 +371,7 @@ function ProfilePage() {
     let active = true;
 
     Promise.all([
-      api("/api/v2/trails/"),
+      listAll("trails"),
       api("/api/auth/favorites/"),
     ])
       .then(([allTrails, saved]) => {
@@ -612,8 +621,8 @@ function MyHikesPage() {
 
   async function loadData() {
     const [allHikes, allTrails] = await Promise.all([
-      api("/api/v2/hikes/"),
-      api("/api/v2/trails/"),
+      listAll("hikes", { mine: true }),
+      listAll("trails"),
     ]);
 
     setHikes(allHikes);
@@ -624,8 +633,8 @@ function MyHikesPage() {
     let active = true;
 
     Promise.all([
-      api("/api/v2/hikes/"),
-      api("/api/v2/trails/"),
+      listAll("hikes", { mine: true }),
+      listAll("trails"),
     ])
       .then(([allHikes, allTrails]) => {
         if (active) {
@@ -889,6 +898,7 @@ function MyHikesPage() {
 
 
 function AppRoutes() {
+  const { user } = useAuth();
   return (
     <>
       <Navigation />
@@ -896,6 +906,11 @@ function AppRoutes() {
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/trails" element={<TrailsPage user={user} />} />
+          <Route path="/map" element={<MapPage />} />
+          <Route path="/community" element={<CommunityPage user={user} />} />
+          <Route path="/safety" element={<ProtectedRoute><SafetyPage user={user} /></ProtectedRoute>} />
+          <Route path="/buddy/:token" element={<BuddyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
 

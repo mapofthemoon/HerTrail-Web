@@ -7,3 +7,6 @@ typing_extensions==4.16.0
 djangorestframework==3.18.3
 djangorestframework-simplejwt==5.5.1
 django-cors-headers==4.9.0
+gunicorn==27.0.1
+dj-database-url==3.2.0
+whitenoise==6.12.0

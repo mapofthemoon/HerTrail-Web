@@ -1,4 +1,4 @@
-const BASE_URL = "http://localhost:8000";
+const BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 export function saveTokens(tokens) {
   sessionStorage.setItem("access", tokens.access);
@@ -122,3 +122,45 @@ export async function api(
 
   return data;
 }
+
+export async function listPage(resource, params = {}, auth = true) {
+  const query = new URLSearchParams(params);
+  const suffix = query.size ? "?" + query.toString() : "";
+  return api(`/api/v2/${resource}/${suffix}`, { auth });
+}
+
+export async function listAll(resource, params = {}, auth = true) {
+  const results = [];
+  let page = 1;
+  while (true) {
+    const response = await listPage(resource, { ...params, page, page_size: 100 }, auth);
+    if (Array.isArray(response)) return response;
+    results.push(...response.results);
+    if (!response.next) return results;
+    page += 1;
+  }
+}
+
+export const trailsApi = {
+  list: (params) => listPage("trails", params, false),
+  all: () => listAll("trails", {}, false),
+  save: (id, body) => api(`/api/v2/trails/${id ? id + "/" : ""}`, { method: id ? "PATCH" : "POST", body }),
+  remove: (id) => api(`/api/v2/trails/${id}/`, { method: "DELETE" }),
+  difficulties: () => api("/api/v2/trails/difficulties/", { auth: false }),
+};
+export const hikesApi = {
+  list: (params) => listPage("hikes", params, false),
+  registrations: () => api("/api/v2/registrations/"),
+  join: (id, body) => api(`/api/v2/hikes/${id}/participants/`, { method: "POST", body }),
+  leave: (id) => api(`/api/v2/registrations/${id}/`, { method: "DELETE" }),
+  participants: (id) => api(`/api/v2/hikes/${id}/participants/`, { auth: false }),
+};
+export const safetyApi = {
+  list: () => api("/api/v2/safety-plans/"),
+  save: (id, body) => api(`/api/v2/safety-plans/${id ? id + "/" : ""}`, { method: id ? "PATCH" : "POST", body }),
+  remove: (id) => api(`/api/v2/safety-plans/${id}/`, { method: "DELETE" }),
+  checkIn: (id) => api(`/api/v2/safety-plans/${id}/check_in/`, { method: "POST" }),
+  location: (id, body) => api(`/api/v2/safety-plans/${id}/location/`, { method: "POST", body }),
+  createBuddy: (plan) => api("/api/v2/buddy-watches/", { method: "POST", body: { plan } }),
+  buddy: (token) => api(`/api/safety/buddy/${token}/`, { auth: false }),
+};

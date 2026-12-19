@@ -6,3 +6,9 @@ db.sqlite3
 backups/
 .env
 .DS_Store
+frontend/node_modules/
+frontend/dist/
+.env.*
+!.env.example
+staticfiles/
+*.zip

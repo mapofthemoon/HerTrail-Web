@@ -1,145 +1,145 @@
-# HerTrail REST API Documentation
+# HerTrail REST API (Endterm)
 
-## Project
-HerTrail is a hiking web application built with Django,
-Django REST Framework, PostgreSQL and Docker.
+Local base URL: `http://localhost:8000`. JSON request bodies use `Content-Type: application/json`. For private requests, add `Authorization: Bearer <access_token>`. Database relationships are represented by integer IDs.
 
-Base URL: http://localhost:8000/api/v2/
+## Authentication and profile
 
-## Database Models
-
-1. Trail — stores hiking locations and coordinates.
-2. GroupHike — stores organized hikes.
-3. HikeParticipant — stores participant registrations.
-
-Relationships:
-- Trail → GroupHike: one-to-many
-- GroupHike → HikeParticipant: one-to-many
-
-## API Endpoints
-
-| Method | Endpoint | Description | Success |
+| Method | Path | Access | Request / response |
 |---|---|---|---|
-| GET | trails/ | List trails | 200 |
-| POST | trails/ | Create trail | 201 |
-| GET | trails/{id}/ | Retrieve trail | 200 |
-| PUT | trails/{id}/ | Replace trail data | 200 |
-| PATCH | trails/{id}/ | Update trail fields | 200 |
-| DELETE | trails/{id}/ | Delete trail | 204 |
-| GET | trails/{id}/hikes/ | List hikes for a trail | 200 |
-| GET | trails/{id}/stats/ | Trail event statistics | 200 |
-| GET | trails/difficulties/ | Count trails by difficulty | 200 |
-| GET | hikes/ | List group hikes | 200 |
-| POST | hikes/ | Create group hike | 201 |
-| GET | hikes/{id}/ | Retrieve group hike | 200 |
-| PUT | hikes/{id}/ | Replace hike data | 200 |
-| PATCH | hikes/{id}/ | Update hike fields | 200 |
-| DELETE | hikes/{id}/ | Delete group hike | 204 |
-| GET | hikes/upcoming/ | List upcoming hikes | 200 |
-| GET | hikes/{id}/participants/ | List public participants | 200 |
-| POST | hikes/{id}/participants/ | Register participant | 201 |
-| GET | hikes/{id}/availability/ | Get remaining spots | 200 |
+| POST | /api/auth/signup/ | Public | username, email, password → 201 user |
+| POST | /api/auth/login/ | Public | username, password → 200 access, refresh |
+| POST | /api/auth/token/refresh/ | Refresh token | refresh → 200 access |
+| POST | /api/auth/logout/ | Auth | refresh → 200 blacklist refresh |
+| GET | /api/auth/me/ | Auth | 200 current user |
+| PATCH | /api/auth/me/ | Auth | username and/or email → 200 user |
+| DELETE | /api/auth/me/ | Auth | 204 delete own account |
+| POST | /api/auth/change-password/ | Auth | old_password, new_password → 200; refresh tokens blacklisted |
+| GET | /api/auth/favorites/ | Auth | 200 array of favorite trails |
+| POST | /api/auth/favorites/ | Auth | trail_id → 201 |
+| DELETE | /api/auth/favorites/{trail_id}/ | Auth | 204 |
 
-## Path Parameters
+JWT access lasts 15 minutes; refresh lasts one day. Logout blacklists the refresh token, while already issued access tokens may remain valid until expiration. No hardcoded demo accounts or registration emails.
 
-{id}: Positive integer ID of the requested record.
+## Resource endpoints
 
-## Request Bodies
+For each resource listed below, standard endpoints are:
+- GET `/api/v2/{resource}/` list (200)
+- POST `/api/v2/{resource}/` create (201)
+- GET `/api/v2/{resource}/{id}/` detail (200)
+- PUT/PATCH `/api/v2/{resource}/{id}/` replace/update (200)
+- DELETE `/api/v2/{resource}/{id}/` delete (204)
 
-### Create or update a Trail
-Required: name, location, difficulty, distance_km,
-duration_minutes, description.
-Optional: latitude and longitude (provide together).
+| Resource | List/read | Create/update/delete | Writable fields |
+|---|---|---|---|
+| trails | Public | Auth | name, location, difficulty, distance_km, duration_minutes, description, latitude, longitude |
+| hikes | Public | Auth create; organizer/staff edit/delete | trail, title, organizer_name, date, meeting_time, max_spots, description |
+| registrations | Own records (staff can access all) | Auth, scoped to own records | hike, nickname, email, show_in_list |
+| safety-plans | Owner only | Owner only | trail, nickname, expected_return, trusted_contact_email, location_sharing |
+| buddy-watches | Plan owner | Plan owner | plan |
 
-Example:
+Safety-plan completion and coordinates are read-only on normal CRUD; dedicated actions below update them. A BuddyWatch is created automatically when a plan is created. An explicitly deleted BuddyWatch can be recreated with POST; deleting a safety plan cascades to its watch. Existing historical plans cannot be edited except to revoke location sharing. Deletion cancels future scheduling.
+
+### Trail validation
+
+Distance and duration must be positive. Difficulty: easy, moderate, medium, hard. Latitude and longitude are optional but must be provided as a pair; valid ranges ±90 and ±180. Trails referenced by hikes/safety plans are protected from deletion (409).
+
+### Hike and registration validation
+
+Hike dates cannot be in the past, capacity 2–12, and a trail needs coordinates. Capacity cannot be set below the existing registration count. A user cannot join twice, join a full/past hike, or re-use a nickname within a hike. Participant emails are not publicly returned.
+
+## Query parameters
+
+Both public list endpoints support `search`, `ordering`, `page` (positive integer), and `page_size` (1–100, default 6). Invalid supported parameter values return 400; out-of-range pages return 404. A valid search with no matching records returns 200 with zero results. Sorting uses stable ID tie-breaking. Filters occur in the database before pagination.
+
+| Trail list parameter | Meaning |
+|---|---|
+| search | Case-insensitive name, location, or description |
+| difficulty | Case-insensitive exact match |
+| location | Case-insensitive substring |
+| max_distance | Maximum distance in km, non-negative |
+| ordering | name, distance_km, duration_minutes, id; prefix - for descending |
+
+| Hike list parameter | Meaning |
+|---|---|
+| search | Case-insensitive title, trail name or description |
+| trail | Exact trail ID |
+| upcoming | true to show hikes today or later |
+| mine | true requires authentication and filters by creator |
+| ordering | date, title, id; prefix - for descending |
+
+Example response:
+```json
 {
-  "name": "Test Trail",
-  "location": "Almaty",
-  "difficulty": "easy",
-  "distance_km": 4.5,
-  "duration_minutes": 120,
-  "description": "A hiking trail",
-  "latitude": 43.18,
-  "longitude": 77.08
+  "count": 3,
+  "next": "http://localhost:8000/api/v2/trails/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {"id": 1, "name": "Example trail", "location": "Almaty", "difficulty": "easy", "distance_km": 5, "duration_minutes": 90, "description": "Example", "latitude": 43.16, "longitude": 77.06}
+  ]
 }
+```
+(An illustrative partial results array.)
 
-Response: Trail JSON object containing the generated ID.
+## Related data
 
-### Create or update a GroupHike
-Required: trail, title, organizer_name, date, meeting_time.
-Optional: max_spots (default 6), description.
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | /api/v2/trails/{id}/hikes/ | Public, related hike array |
+| GET | /api/v2/trails/{id}/stats/ | Public, counts |
+| GET | /api/v2/trails/difficulties/ | Public, difficulty counts |
+| GET | /api/v2/hikes/upcoming/ | Public, array |
+| GET | /api/v2/hikes/{id}/participants/ | Public, opted-in nicknames only |
+| POST | /api/v2/hikes/{id}/participants/ | Auth, join with nickname, email, show_in_list |
+| GET | /api/v2/hikes/{id}/availability/ | Public, capacity and remaining spots |
 
-Example:
+## Safety actions
+
+| Method | Endpoint | Access / result |
+|---|---|---|
+| POST | /api/v2/safety-plans/{id}/check_in/ | Owner; 200 current completed plan, idempotent |
+| POST | /api/v2/safety-plans/{id}/location/ | Owner; 200 plan with latest accepted location; 400 if consent disabled/completed or payload invalid |
+| GET | /api/safety/buddy/{token}/ | Private bearer-link capability, 200 limited status only; no email or GPS |
+| POST | /api/safety/check-due/ | Dedicated scheduler secret bearer; 200 counts, 403 missing/incorrect secret, 503 if some delivery failed |
+
+Example create safety plan (replace date with a future ISO timestamp):
+```json
 {
   "trail": 1,
-  "title": "Morning Hike",
-  "organizer_name": "Organizer",
-  "date": "2027-05-15",
-  "meeting_time": "09:00",
-  "max_spots": 6,
-  "description": "Group hiking event"
+  "nickname": "Hiker",
+  "expected_return": "2027-01-10T12:00:00Z",
+  "trusted_contact_email": "trusted@example.test",
+  "location_sharing": true
 }
+```
 
-Response: GroupHike JSON object containing ID,
-trail_name and spots_left.
-
-### Register a Participant
-Required: nickname, email.
-Optional: show_in_list (default false).
-The hike ID is provided in the URL.
-
-Example:
+Example location update (replace timestamp with the actual captured time):
+```json
 {
-  "nickname": "TestHiker",
-  "email": "testhiker@example.com",
-  "show_in_list": true
+  "latitude": 43.16,
+  "longitude": 77.06,
+  "accuracy_m": 15,
+  "recorded_at": "2026-12-19T06:00:00Z"
 }
+```
 
-Response: Registration ID, nickname and show_in_list.
-Email is not returned in the response.
+Older timestamps cannot overwrite new points. Future timestamps beyond five minutes are rejected. GPS is opt-in and not guaranteed. Revoking sharing or completing a plan clears the stored point.
 
-## GET Responses
+Status is calculated from completion and the 15-minute grace period. Notification timestamps record successful provider acceptance (or simulated console send in local mode), not proof that a recipient has read the email. The scheduler locks the plan row during processing, skips already-notified plans and retries failures.
 
-- List endpoints return JSON arrays of model objects.
-- Trail hikes returns an array of GroupHike objects.
-- Upcoming hikes returns an array ordered by date and time.
-- Participants returns an array containing only opted-in
-  participant IDs and nicknames.
-- Availability returns hike_id, title, max_spots,
-  registered and spots_left.
-- Trail statistics returns trail_id, trail_name,
-  total_hikes and total_registrations.
-- Difficulties returns a "difficulties" array
-  with difficulty labels and counts.
+## Errors
 
-## HTTP Status Codes
+| Code | Meaning |
+|---:|---|
+| 200 | Successful read/update/action |
+| 201 | Created |
+| 204 | Deleted |
+| 400 | Invalid request, validation or business rule |
+| 401 | Missing/invalid JWT |
+| 403 | Permission denied / scheduler secret invalid |
+| 404 | Missing or inaccessible resource / invalid page |
+| 409 | Trail protected by related records |
+| 503 | Some scheduled deliveries failed |
 
-200 — Successful GET, PUT or PATCH.
-201 — Resource created successfully.
-204 — Resource deleted successfully, no response body.
-400 — Invalid data, duplicate nickname, full or past hike.
-404 — Resource not found.
-405 — HTTP method not supported.
-409 — Attempt to delete a protected Trail.
+## Postman
 
-## Validation
-
-- Distance and duration must be positive.
-- Latitude and longitude must be within valid ranges.
-- Group hike dates cannot be in the past when submitted.
-- Maximum hike capacity must be between 2 and 12.
-- Capacity cannot be reduced below existing registrations.
-- Duplicate nicknames are rejected within the same hike.
-- Registrations are rejected if the hike is full or past.
-- Only opted-in participant nicknames are publicly returned.
-
-## Notes
-
-The API uses Django REST Framework ModelViewSets,
-ModelSerializers, routers and custom actions.
-
-The database uses PostgreSQL through Django ORM.
-
-This is a local academic API. Write operations currently
-allow anonymous requests and require authentication and
-authorization before any production deployment.
+Import the included collection and execute folders sequentially on a local disposable database. It creates unique accounts and temporary resources, and captures generated IDs/tokens. The Django test suite separately checks overdue scheduling/retry and permissions without sending real emails.

@@ -1,145 +1,92 @@
-# HerTrail — JWT Authentication and Protected Frontend
+# HerTrail — Endterm Web Project
 
-HerTrail is a Django and React hiking application that
-uses PostgreSQL, Django REST Framework, JWT authentication,
-and Docker Compose.
+HerTrail is a hiking community and safety planning web application. Explore trails and an interactive map, organize or join group hikes, save favorites and create personal return check-in plans.
 
-## Technologies
+## Architecture
 
-- Python / Django
-- Django REST Framework
-- Simple JWT
-- PostgreSQL 16
-- React + Vite
-- Docker Compose
+- **Frontend:** React + Vite, React Router, Leaflet/OpenStreetMap. All HTTP requests go through `frontend/src/api.js`.
+- **Backend:** Django REST Framework, SimpleJWT, Django ORM.
+- **Database:** PostgreSQL 16 (Docker Compose), SQLite only as an optional local/test fallback.
+- **Safety notifications:** periodic Django management command; optional authenticated scheduler endpoint for hosted deployments.
+- **Email:** console backend by default (simulated delivery for local demos), configurable SMTP or Brevo HTTP API. No registration welcome email.
 
-## Main Features
+### Database relationships
+- User → UserProfile (one-to-one); UserProfile ↔ Trail (many-to-many favorites).
+- Trail → GroupHike and SafetyPlan (one-to-many, protected deletion).
+- GroupHike → HikeParticipant (one-to-many); User → HikeParticipant and GroupHike.
+- User → SafetyPlan (one-to-many); SafetyPlan → BuddyWatch (one-to-one).
 
-- Signup and login
-- JWT access and refresh tokens
-- Protected Profile and My Hikes pages
-- Update username and email
-- Change password
-- Create, read, edit, and delete group hikes
-- Favorite trails (many-to-many relationship)
-- Authenticated REST API CRUD
-- Public GET API endpoints
-- Loading and error handling
+### Guest and authenticated access
 
-## Database Relationships
+Guests can browse/search/filter/sort/paginate trails and community hikes and explore the map. Registered users manage their profile, favorites and their own hikes, join/leave hikes, contribute trail records, and create/edit/check in/delete their personal safety plans. Hike writes are restricted to the organizer or staff; safety plans/locations and registrations are owner-scoped. The trail catalog is a shared catalog: registered users can contribute, edit and delete unreferenced trails.
 
-- User ↔ UserProfile: one-to-one
-- Trail → GroupHike: one-to-many
-- GroupHike → HikeParticipant: one-to-many
-- UserProfile ↔ Trail: many-to-many
-- SafetyPlan ↔ BuddyWatch: one-to-one
+## Run locally (Docker)
 
-## Setup
+1. Copy `.env.example` to `.env`.
+2. Replace the PostgreSQL password and Django secret. Generate a secret with `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'`.
+3. Run:
 
-1. Clone the repository.
-2. Copy `.env.example` to `.env`.
-3. Set POSTGRES_PASSWORD and a unique DJANGO_SECRET_KEY.
-4. Run:
+   ```sh
+   docker compose up -d --build
+   docker compose exec web python manage.py seed_hertrail
+   docker compose ps
+   ```
 
-    docker compose up -d --build
+4. Open **http://localhost:5173** and register an account. API: http://localhost:8000.
 
-5. Load sample data:
+The seed command only loads the original example trails; it does not create accounts or demo credentials. Existing database records are retained. Sample trail information is inherited from the original project and not independently route-verified.
 
-    docker compose exec web python manage.py seed_hertrail
+The `safety-worker` container calls `check_safety_plans` every minute after the backend is healthy. To trigger a check manually, run:
 
-6. Open the frontend:
+```sh
+docker compose exec web python manage.py check_safety_plans
+docker compose logs -f safety-worker web
+```
 
-    http://localhost:5173
+Emails print to the console by default, so local tests do not send real email. To enable real delivery, set a verified sender in `DEFAULT_FROM_EMAIL` and use either:
+- `BREVO_API_KEY` from an approved Brevo transactional account (recommended for free hosting); or
+- `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` and your private SMTP settings (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`).
 
-7. Open the backend:
+Do not commit `.env`, real credentials, or user data. Default console mode records successful *simulated* sends only in debug/local mode; in production without a configured real provider, notifications are disabled. Do not interpret simulation as real delivery.
 
-    http://localhost:8000
+## Safety demonstration
 
-## Docker Services
+1. Log in; create a Safety Plan with a selected trail, future return time and an email address in your profile. An optional trusted contact should agree to receiving alerts.
+2. Choose location-sharing consent if wanted. Start tracking explicitly, grant browser permission and keep the safety page open. The server stores only the latest uploaded point and timestamp. Offline, the most recent pending point is retained in this tab's session storage; the page retries on reconnection. Closing the tab can lose pending points; browsers may pause location collection.
+3. Copy the unguessable Buddy Watch status link and share it privately. It contains the hike/status and return time, never contact email or coordinates. Deleting the plan or BuddyWatch invalidates the link.
+4. At the expected return time the worker attempts a reminder to the hiker. At the end of the 15-minute grace period, if no check-in arrived, it attempts a single overdue alert to the trusted contact (otherwise the hiker), including the timestamped last position only if sharing is enabled. Failed delivery attempts may be retried.
+5. Press **I'm back safely**. A check-in is idempotent: the server marks the plan complete, stops tracking, clears its stored point and attempts a confirmation email. A trusted contact who received an overdue alert also receives a resolution message.
 
-- frontend: React/Vite, port 5173
-- web: Django/DRF, port 8000
-- db: PostgreSQL, internal port 5432
+The status link and email alerts are an aid, not emergency monitoring or guaranteed delivery. GPS coordinates are supplied by the browser and can be inaccurate. HerTrail cannot transmit new positions without internet and is not a rescue service. A real deployment needs much stronger reliability, monitoring, authentication of contact consent, retention and privacy controls.
 
-## Authentication
+## Endterm browsing
 
-Signup:
-POST /api/auth/signup/
+The Trail and GroupHike list endpoints return a paginated JSON object:
+`count`, `next`, `previous`, `results`.
 
-Login:
-POST /api/auth/login/
+Examples:
+```
+GET /api/v2/trails/?search=Almaty&difficulty=easy&ordering=distance_km&page=1&page_size=2
+GET /api/v2/hikes/?upcoming=true&ordering=date&page=1
+GET /api/v2/hikes/?mine=true
+```
 
-Refresh:
-POST /api/auth/token/refresh/
+Browser controls use the URL as their state (e.g. `/trails?difficulty=easy&page=2`), so reload and browser Back/Forward preserve the chosen filters. The map loads all trail pages from the same REST API.
 
-Logout:
-POST /api/auth/logout/
+## API documentation and testing
 
-Current user:
-GET /api/auth/me/
+- [API documentation](api_documentation.md)
+- `HerTrail_Final.postman_collection.json`: import into Postman and run the folders in order against a **local test database**. The collection creates its own disposable user with random per-run credentials. It tests JWT flows, CRUD, query parameters, relations, location and check-in. Never export populated token/password variables.
+- Run Django tests and frontend build:
+  ```sh
+  docker compose exec web python manage.py test
+  docker compose exec frontend npm run build
+  ```
 
-Update current user:
-PATCH /api/auth/me/
+## Free deployment
 
-Change password:
-POST /api/auth/change-password/
+See [DEPLOYMENT.md](DEPLOYMENT.md). The Render blueprint is included but does not automatically create or connect external accounts. Deployment requires a Neon database, Render services and an optional verified transactional email provider and scheduler.
 
-Authenticated requests use:
+## Stop
 
-Authorization: Bearer <access_token>
-
-## API Resources
-
-- /api/v2/trails/
-- /api/v2/hikes/
-- /api/v2/registrations/
-- /api/v2/safety-plans/
-- /api/v2/buddy-watches/
-
-The resources support CRUD operations.
-Read-only public access is available where appropriate.
-
-## Demo Data
-
-Run:
-
-    docker compose exec web python manage.py seed_hertrail
-
-The management command creates at least 10 records in
-each main application table.
-
-Development-only sample account:
-
-Username: hertrail_demo_1
-Password: HerTrailDemo2026!
-
-Never use these sample credentials for production.
-
-## Postman
-
-Import HerTrail_Final.postman_collection.json.
-
-Test signup, login, token refresh, authentication
-permissions, CRUD, validation, related data, and logout.
-
-## Security Notes
-
-- Unsafe API methods require JWT authentication.
-- Group hike edits are restricted to their owners or staff.
-- Safety-plan APIs are scoped to their owners.
-- Passwords are stored using Django's password hashing.
-- Real secrets are kept in the private .env file.
-- This project uses development servers for local coursework.
-
-## Run Checks
-
-    docker compose ps
-    docker compose exec web python manage.py check
-    docker compose exec frontend npm run build
-
-## Stop Services
-
-    docker compose down
-
-Do not use `docker compose down -v` unless intentionally
-removing the PostgreSQL volume and its stored data.
+`docker compose down` stops the services; **do not use `-v`** unless you intentionally want to delete the PostgreSQL volume.

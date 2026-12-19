@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
+from django.db import transaction
+from rest_framework import serializers
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -65,7 +67,11 @@ def me(request):
         serializer.save()
         return Response(user_data(user))
 
-    user.delete()
+    with transaction.atomic():
+        # Remove private safety and participation records; do not leave orphaned location/contact data.
+        user.safety_plans.all().delete()
+        user.hike_registrations.all().delete()
+        user.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -144,6 +150,7 @@ def favorites(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    trail_id = serializers.IntegerField(min_value=1).run_validation(trail_id)
     trail = get_object_or_404(Trail, pk=trail_id)
     profile.favorite_trails.add(trail)
 

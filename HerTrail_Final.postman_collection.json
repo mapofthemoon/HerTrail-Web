@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "6408c6a7-7f81-4a8e-8a58-550b31e1341a",
-    "name": "HerTrail Final — JWT + Full CRUD + Docker",
-    "description": "Run all folders IN ORDER with the Postman Collection Runner after starting Docker Compose and running seed_hertrail. First signup initializes unique variables and future dates. Captures access/refresh JWT and disposable resource IDs automatically. Check 201/200/204/400/401/404, relationship endpoints, protected writes, cascade delete, password change, token refresh, logout. The login/account and test resources are temporary, except the temporary test user remains in database; no demo/seed records are deleted. IMPORTANT: this is built for the proposed HW4 implementation, not the older main branch. For re-runs the first signup creates a different user. Before exporting to GitHub, clear access_token and refresh_token (and test passwords) from collection variables. The test user password and login workflow are for LOCAL demonstration only.",
+    "name": "HerTrail Endterm — REST, JWT, browsing and safety",
+    "description": "Run folders in order against a LOCAL test database (console email recommended). Signup generates a unique disposable account and random passwords, captures JWTs, creates resources, verifies browsing and safety features, tests authorization, and cleans up. Do not run against production. Export with empty token/password variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -47,9 +47,9 @@
                   "vars.set(\"run_suffix\", suffix);",
                   "vars.set(\"username\", `hertrail_test_${suffix}`);",
                   "vars.set(\"new_username\", `hertrail_updated_${suffix}`);",
-                  "vars.set(\"email\", `hertrail_test_${suffix}@example.com`);",
-                  "vars.set(\"password\", \"HerTrailTest_2026!Strong\");",
-                  "vars.set(\"new_password\", \"NewPassword_2026!Strong\");",
+                  "vars.set(\"email\", `hertrail_test_${suffix}@example.test`);",
+                  "vars.set(\"password\", \"T!\" + pm.variables.replaceIn(\"{{$guid}}\") + \"9a\");",
+                  "vars.set(\"new_password\", \"N!\" + pm.variables.replaceIn(\"{{$guid}}\") + \"8b\");",
                   "vars.set(\"future_date\", new Date(Date.now() + 50 * 86400000).toISOString().slice(0, 10));",
                   "vars.set(\"future_iso\", new Date(Date.now() + 51 * 86400000).toISOString());",
                   "for (const key of [\"access_token\", \"refresh_token\", \"trail_id\", \"hike_id\", \"registration_id\", \"safety_plan_id\", \"buddy_watch_id\"]) vars.set(key, \"\");"
@@ -125,7 +125,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Paginated collection\", () => {const d=pm.response.json(); pm.expect(d.results).to.be.an(\"array\"); pm.expect(d.count).to.be.a(\"number\");});"
                 ]
               }
             }
@@ -149,7 +150,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Paginated collection\", () => {const d=pm.response.json(); pm.expect(d.results).to.be.an(\"array\"); pm.expect(d.count).to.be.a(\"number\");});"
                 ]
               }
             }
@@ -557,7 +559,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Paginated collection\", () => {const d=pm.response.json(); pm.expect(d.results).to.be.an(\"array\"); pm.expect(d.count).to.be.a(\"number\");});"
                 ]
               }
             }
@@ -683,6 +686,77 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Combined search/filter/order/pagination",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v2/trails/?search={{run_suffix}}&difficulty=hard&ordering=-distance_km&page=1&page_size=2",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Paginated collection\", () => {const d=pm.response.json(); pm.expect(d.results).to.be.an(\"array\"); pm.expect(d.count).to.be.a(\"number\");});",
+                  "pm.test(\"Contains filtered trail\", () => pm.expect(pm.response.json().results.some(t => String(t.id) === pm.collectionVariables.get(\"trail_id\"))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Invalid ordering rejected",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v2/trails/?ordering=invalid",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Invalid page size rejected",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v2/trails/?page_size=101",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
                 ]
               }
             }
@@ -886,7 +960,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Paginated collection\", () => {const d=pm.response.json(); pm.expect(d.results).to.be.an(\"array\"); pm.expect(d.count).to.be.a(\"number\");});"
                 ]
               }
             }
@@ -1005,6 +1080,37 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "My hikes query",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v2/hikes/?mine=true&page=1&ordering=-date",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Paginated collection\", () => {const d=pm.response.json(); pm.expect(d.results).to.be.an(\"array\"); pm.expect(d.count).to.be.a(\"number\");});"
                 ]
               }
             }
@@ -1460,7 +1566,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"trail\": \"{{trail_id}}\",\n  \"nickname\": \"SafeTester {{run_suffix}}\",\n  \"expected_return\": \"{{future_iso}}\"\n}",
+              "raw": "{\n  \"trail\": \"{{trail_id}}\",\n  \"nickname\": \"SafeTester {{run_suffix}}\",\n  \"expected_return\": \"{{future_iso}}\",\n  \"location_sharing\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1479,7 +1585,8 @@
                   "  const data = pm.response.json();",
                   "  pm.test(\"Response contains id\", () => pm.expect(data).to.have.property(\"id\"));",
                   "  pm.collectionVariables.set(\"safety_plan_id\", String(data.id));",
-                  "}"
+                  "}",
+                  "if(pm.response.code===201){ pm.collectionVariables.set(\"buddy_token\",pm.response.json().buddy_token); }"
                 ]
               }
             }
@@ -1542,7 +1649,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"trail\": \"{{trail_id}}\",\n  \"nickname\": \"SafeTester Edited {{run_suffix}}\",\n  \"expected_return\": \"{{future_iso}}\"\n}",
+              "raw": "{\n  \"trail\": \"{{trail_id}}\",\n  \"nickname\": \"SafeTester Edited {{run_suffix}}\",\n  \"expected_return\": \"{{future_iso}}\",\n  \"location_sharing\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1641,18 +1748,11 @@
           "response": []
         },
         {
-          "name": "06 POST create BuddyWatch",
+          "name": "Get auto-created BuddyWatch",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
+            "method": "GET",
+            "header": [],
             "url": "{{base_url}}/api/v2/buddy-watches/",
-            "description": "",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1662,15 +1762,6 @@
                   "type": "string"
                 }
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"plan\": \"{{safety_plan_id}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           },
           "event": [
@@ -1679,12 +1770,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
-                  "if (pm.response.code === 201) {",
-                  "  const data = pm.response.json();",
-                  "  pm.test(\"Response contains id\", () => pm.expect(data).to.have.property(\"id\"));",
-                  "  pm.collectionVariables.set(\"buddy_watch_id\", String(data.id));",
-                  "}"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const watch = pm.response.json().find(w => String(w.plan) === pm.collectionVariables.get(\"safety_plan_id\"));",
+                  "pm.test(\"Buddy watch created with plan\", () => pm.expect(watch).to.exist);",
+                  "if(watch) pm.collectionVariables.set(\"buddy_watch_id\",String(watch.id));"
                 ]
               }
             }
@@ -1920,7 +2009,306 @@
                   "  const data = pm.response.json();",
                   "  pm.test(\"Response contains id\", () => pm.expect(data).to.have.property(\"id\"));",
                   "  pm.collectionVariables.set(\"buddy_watch_id\", String(data.id));",
-                  "}"
+                  "}",
+                  "if(pm.response.code===201) pm.collectionVariables.set(\"buddy_token\",pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Upload consented last known position",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v2/safety-plans/{{safety_plan_id}}/location/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 43.17,\n  \"longitude\": 77.06,\n  \"accuracy_m\": 10,\n  \"recorded_at\": \"{{recorded_at}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"recorded_at\", new Date().toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Last location saved\", () => pm.expect(pm.response.json().last_latitude).to.eql(43.17));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Reject invalid coordinates",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v2/safety-plans/{{safety_plan_id}}/location/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 123,\n  \"longitude\": 77.06,\n  \"recorded_at\": \"{{recorded_at}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Public private-token buddy status, no location or contact",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/safety/buddy/{{buddy_token}}/",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"No sensitive fields\", () => {const d=pm.response.json(); pm.expect(d).not.to.have.property(\"last_latitude\"); pm.expect(d).not.to.have.property(\"trusted_contact_email\");});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Reject duplicate BuddyWatch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v2/buddy-watches/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"{{safety_plan_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Confirm safe return",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v2/safety-plans/{{safety_plan_id}}/check_in/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Completed and point cleared\", () => {const d=pm.response.json(); pm.expect(d.status).to.eql(\"completed\"); pm.expect(d.last_latitude).to.be.null;});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Check-in is idempotent",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v2/safety-plans/{{safety_plan_id}}/check_in/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Reject location after check-in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v2/safety-plans/{{safety_plan_id}}/location/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 43.17,\n  \"longitude\": 77.06,\n  \"recorded_at\": \"{{recorded_at}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Scheduler protected",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/safety/check-due/",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
                 ]
               }
             }
@@ -2514,6 +2902,36 @@
             }
           ],
           "response": []
+        },
+        {
+          "name": "Delete disposable account",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/auth/me/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "response": []
         }
       ]
     }
@@ -2581,6 +2999,14 @@
     },
     {
       "key": "buddy_watch_id",
+      "value": ""
+    },
+    {
+      "key": "buddy_token",
+      "value": ""
+    },
+    {
+      "key": "recorded_at",
       "value": ""
     }
   ]
